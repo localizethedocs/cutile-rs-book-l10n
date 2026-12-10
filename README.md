@@ -62,7 +62,7 @@
 
 <p></p>
 
-The goal of this project is to translate The cuTile Rust Book into multiple languages. Translations are contributed via the Crowdin platform, automatically synchronized with the GitHub repository, and can be previewed on GitHub Pages.
+The goal of this project is to translate *The cuTile Rust Book* into multiple languages. Translations are contributed via the Crowdin platform, automatically synchronized with the GitHub repository, and can be previewed on GitHub Pages.
 
 > [!NOTE]
 > The translation is <strong>unofficial</strong> and <strong>community-driven</strong>. If you find any inaccuracies, always refer to the <a href="https://nvidia.github.io/cuda-rust/cutile/">official documentation</a> or the <a href="https://github.com/NVIDIA/cuda-rust">source repository</a> of the upstream project for the most reliable information.
