@@ -8,10 +8,11 @@ msgid ""
 msgstr ""
 "Project-Id-Version: cuTile Rust main\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-21 16:36+0000\n"
+"POT-Creation-Date: 2026-12-15 05:08+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -86,54 +87,31 @@ msgstr ""
 
 #: ../../../tutorials/10-cuda-graphs.md:51
 msgid ""
-"Three cutile kernels handle the compute. Each follows the output-first "
-"convention (`&mut Tensor` as the first parameter):"
+"Both graph examples import the same [FP32 library kernels](https://"
+"github.com/NVIDIA/cuda-rust/tree/main/cutile-rs/cutile-kernels/cutile). Each "
+"takes the output partition first, so the DeviceOp example can use `.first()` "
+"to pass that output to the next operation."
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:54
+#: ../../../tutorials/10-cuda-graphs.md:55
 msgid ""
-"#[cutile::module]\n"
-"mod kernels {\n"
-"    use cutile::core::*;\n"
-"\n"
-"    /// RMS normalization: out = rms_norm(x) * w\n"
-"    #[cutile::entry()]\n"
-"    pub fn rms_norm<const D: i32, const BS: i32>(\n"
-"        out: &mut Tensor<f32, { [1, D] }>,\n"
-"        x: &Tensor<f32, { [-1, D] }>,\n"
-"        w: &Tensor<f32, { [D] }>,\n"
-"        eps: f32,\n"
-"    ) { /* tile-level implementation */ }\n"
-"\n"
-"    /// Matrix-vector multiply: out = x @ w^T\n"
-"    #[cutile::entry()]\n"
-"    pub fn matvec<const BN: i32, const BK: i32, const K: i32>(\n"
-"        out: &mut Tensor<f32, { [BN] }>,\n"
-"        x: &Tensor<f32, { [-1, K] }>,\n"
-"        w: &Tensor<f32, { [-1, K] }>,\n"
-"    ) { /* tile-level implementation */ }\n"
-"\n"
-"    /// Element-wise add: out = a + b\n"
-"    #[cutile::entry()]\n"
-"    pub fn add<const B: i32>(\n"
-"        out: &mut Tensor<f32, { [B] }>,\n"
-"        a: &Tensor<f32, { [-1] }>,\n"
-"        b: &Tensor<f32, { [-1] }>,\n"
-"    ) { /* tile-level implementation */ }\n"
-"}\n"
+"use cutile_kernels::cutile::linalg::kernels::matvec;\n"
+"use cutile_kernels::cutile::pointwise::vector_ops::add;\n"
+"use cutile_kernels::cutile::rowwise::kernels::rms_norm;\n"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:86
+#: ../../../tutorials/10-cuda-graphs.md:61
 msgid "Model State"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:88
+#: ../../../tutorials/10-cuda-graphs.md:63
 msgid ""
-"Weights are shared across all forward calls. Buffers are pre-allocated once "
-"and reused every token — the graph replays into the same memory:"
+"Weights are shared across all forward calls. The graph reuses the same "
+"buffers for every token. Each projection overwrites its output so the "
+"previous token's values cannot enter the next matrix-vector product."
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:91
+#: ../../../tutorials/10-cuda-graphs.md:67
 msgid ""
 "struct LayerWeights {\n"
 "    norm_w: Arc<Tensor<f32>>,\n"
@@ -149,15 +127,15 @@ msgid ""
 "}\n"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:108
+#: ../../../tutorials/10-cuda-graphs.md:84
 msgid "Building the Lazy Graph"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:110
+#: ../../../tutorials/10-cuda-graphs.md:86
 msgid "Build the forward pass as a lazy `DeviceOp` for graph capture:"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:112
+#: ../../../tutorials/10-cuda-graphs.md:88
 msgid ""
 "fn build_forward(\n"
 "    cfg: &Config,\n"
@@ -165,8 +143,8 @@ msgid ""
 "    input: Arc<Tensor<f32>>,\n"
 "    buffers: Vec<LayerBuffers>,\n"
 ") -> (impl DeviceOp<Output = ()>, SharedDeviceOp<Tensor<f32>>) {\n"
-"    let mut ops: Vec<BoxedDeviceOp<()>> = Vec::with_capacity(buffers."
-"len());\n"
+"    let mut ops: Vec<BoxedDeviceOp<()>> = "
+"Vec::with_capacity(buffers.len());\n"
 "    let mut hidden: SharedDeviceOp<Tensor<f32>> =\n"
 "        cuda_async::device_operation::shared(input);\n"
 "\n"
@@ -234,24 +212,24 @@ msgid ""
 "}\n"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:183
+#: ../../../tutorials/10-cuda-graphs.md:159
 msgid "The combinators in `build_forward` have these roles:"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:185
+#: ../../../tutorials/10-cuda-graphs.md:161
 msgid ""
 "**`.shared()`** — Each intermediate result is shared so it can feed into "
 "both the next kernel and the final buffer collection. The underlying "
 "computation runs once; downstream consumers get `Arc::clone()`."
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:188
+#: ../../../tutorials/10-cuda-graphs.md:164
 msgid ""
 "**`.first()`** — Kernel launches return a tuple of all arguments. `.first()` "
 "extracts just the output (the `&mut Tensor` parameter)."
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:190
+#: ../../../tutorials/10-cuda-graphs.md:166
 msgid ""
 "**`try_partition`** — Converts `Arc<Tensor<T>>` into a `Partition` by "
 "proving sole ownership (Arc refcount == 1). It returns `Err` when the Arc "
@@ -260,24 +238,24 @@ msgid ""
 "prelude.)"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:195
+#: ../../../tutorials/10-cuda-graphs.md:171
 msgid ""
 "**`DeviceOpVec`** — Collects boxed ops for each layer's graph work. Its "
 "output is `Vec<()>`, so the trailing `.map(|_| ())` is what makes the "
 "captured graph a `CudaGraph<()>`."
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:201
+#: ../../../tutorials/10-cuda-graphs.md:177
 msgid "Capturing the Graph"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:203
+#: ../../../tutorials/10-cuda-graphs.md:179
 msgid ""
 "`.graph_on(stream)` executes the operation once in CUDA's stream capture "
 "mode, recording all GPU work into a replayable graph:"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:206
+#: ../../../tutorials/10-cuda-graphs.md:182
 msgid ""
 "let input: Tensor<f32> = api::rand([cfg.d], None).sync_on(&stream)?;\n"
 "let input_arc: Arc<Tensor<f32>> = unsafe { input.into_shared_alias() };\n"
@@ -297,34 +275,34 @@ msgid ""
 "let output = output_shared.sync_on(&stream)?;\n"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:224
+#: ../../../tutorials/10-cuda-graphs.md:200
 msgid "After capture:"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:225
+#: ../../../tutorials/10-cuda-graphs.md:201
 msgid "`graph` holds the recorded CUDA graph, ready for replay."
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:226
+#: ../../../tutorials/10-cuda-graphs.md:202
 msgid ""
 "`input` is the fixed input buffer whose pointer is baked into the graph."
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:227
+#: ../../../tutorials/10-cuda-graphs.md:203
 msgid ""
 "`output` points to the final layer's residual buffer, which the graph "
 "rewrites on replay."
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:231
+#: ../../../tutorials/10-cuda-graphs.md:207
 msgid "The Module Pattern"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:233
+#: ../../../tutorials/10-cuda-graphs.md:209
 msgid "Implement `Module` to call the graph through `forward`:"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:235
+#: ../../../tutorials/10-cuda-graphs.md:211
 msgid ""
 "trait Module {\n"
 "    type Input: Send + ?Sized;\n"
@@ -354,49 +332,49 @@ msgid ""
 "}\n"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:262
+#: ../../../tutorials/10-cuda-graphs.md:238
 msgid "Each `forward` call:"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:264
+#: ../../../tutorials/10-cuda-graphs.md:240
 msgid ""
 "**`graph.update(memcpy(…))`** — Copies new input data into the pre-allocated "
 "input buffer. This runs on the graph's stream, so it completes before the "
 "graph launches."
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:267
+#: ../../../tutorials/10-cuda-graphs.md:243
 msgid ""
 "**`graph.launch().sync_on(…)`** — Replays all captured kernels. The GPU sees "
 "the full operation sequence and can schedule aggressively."
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:269
+#: ../../../tutorials/10-cuda-graphs.md:245
 msgid ""
 "**Returns `output.clone()`** — The output `Arc` points to the same device "
 "memory the graph wrote into. No copy needed."
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:274
+#: ../../../tutorials/10-cuda-graphs.md:250
 msgid "<a id=\"putting-it-together\"></a>"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:274
+#: ../../../tutorials/10-cuda-graphs.md:250
 msgid "<a id=\"putting-it-together\">"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:274
+#: ../../../tutorials/10-cuda-graphs.md:250
 msgid "</a>"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:275
+#: ../../../tutorials/10-cuda-graphs.md:251
 msgid "Inference loop"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:277
+#: ../../../tutorials/10-cuda-graphs.md:253
 msgid ""
 "fn main() -> Result<(), Error> {\n"
-"    let device = Device::new(0)?;\n"
+"    let device = Context::new(0)?;\n"
 "    let stream = device.new_stream()?;\n"
 "\n"
 "    let cfg = Config { d: 2048, n_layers: 22, block: 128, bn: 16, bk: 16, "
@@ -417,8 +395,8 @@ msgid ""
 "    // Inference loop — each call is a single graph launch.\n"
 "    let n_tokens = 512;\n"
 "    for _ in 0..n_tokens {\n"
-"        let embedding: Tensor<f32> = api::rand([cfg.d], None)."
-"sync_on(&stream)?;\n"
+"        let embedding: Tensor<f32> = api::rand([cfg.d], "
+"None).sync_on(&stream)?;\n"
 "        let _output = model.forward(&embedding)?;\n"
 "    }\n"
 "\n"
@@ -426,18 +404,18 @@ msgid ""
 "}\n"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:309
+#: ../../../tutorials/10-cuda-graphs.md:285
 msgid "Alternative: `CudaGraph::scope`"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:311
+#: ../../../tutorials/10-cuda-graphs.md:287
 msgid ""
 "The combinator approach above requires `Arc<Tensor<T>>` + `try_partition` "
 "for pre-allocated buffers. `CudaGraph::scope` provides an imperative "
 "alternative using `&mut` borrows:"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:315
+#: ../../../tutorials/10-cuda-graphs.md:291
 msgid ""
 "let mut input: Tensor<f32> = api::ones::<f32>(&[cfg.d]).sync_on(&stream)?;\n"
 "let mut buffers: Vec<LayerBuffers> = /* pre-allocate */;\n"
@@ -480,209 +458,209 @@ msgid ""
 "graph.launch().sync_on(&stream)?;\n"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:0
+#: ../../../tutorials/10-cuda-graphs.md:333
 msgid "Combinator (`.graph()`)"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:0
+#: ../../../tutorials/10-cuda-graphs.md:333
 msgid "Scope (`CudaGraph::scope`)"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:0
+#: ../../../tutorials/10-cuda-graphs.md:333
 msgid "Buffer ownership"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:0
+#: ../../../tutorials/10-cuda-graphs.md:333
 msgid "`Arc<Tensor<T>>` + `try_partition`"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:0
+#: ../../../tutorials/10-cuda-graphs.md:335
 msgid "`&mut Tensor<T>` borrows"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:0
+#: ../../../tutorials/10-cuda-graphs.md:335
 msgid "Write-then-read"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:0
+#: ../../../tutorials/10-cuda-graphs.md:335
 msgid "Via `.shared()` + cloning"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:0
+#: ../../../tutorials/10-cuda-graphs.md:336
 msgid "Via `record()` releasing borrows"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:0
+#: ../../../tutorials/10-cuda-graphs.md:336
 msgid "Failure mode"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:0
+#: ../../../tutorials/10-cuda-graphs.md:336
 msgid "Runtime `Err` from `try_partition` (refcount != 1)"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:0
+#: ../../../tutorials/10-cuda-graphs.md:337
 msgid "Compile error (borrow conflict)"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:0
+#: ../../../tutorials/10-cuda-graphs.md:337
 msgid "Composability"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:0
+#: ../../../tutorials/10-cuda-graphs.md:337
 msgid "Chains with `.then()`, `.map()`"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:0
+#: ../../../tutorials/10-cuda-graphs.md:338
 msgid "Imperative sequential code"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:364
+#: ../../../tutorials/10-cuda-graphs.md:340
 msgid ""
 "`s.record(op)` only accepts operations that implement `GraphNode` — kernel "
 "launches and `memcpy`. Allocation ops (`api::zeros`, `dup`, etc.) are "
 "rejected at compile time because their addresses may change on graph replay."
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:370
+#: ../../../tutorials/10-cuda-graphs.md:346
 msgid "Use cases"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:0
+#: ../../../tutorials/10-cuda-graphs.md:348
 msgid "Scenario"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:0
+#: ../../../tutorials/10-cuda-graphs.md:348
 msgid "Use CUDA graphs?"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:0
+#: ../../../tutorials/10-cuda-graphs.md:348
 msgid "Why"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:0
+#: ../../../tutorials/10-cuda-graphs.md:348
 msgid "Repeat the same operation graph many times"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:0
+#: ../../../tutorials/10-cuda-graphs.md:348
 msgid "**Yes**"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:0
+#: ../../../tutorials/10-cuda-graphs.md:350
 msgid "Amortizes capture cost; eliminates per-launch overhead"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:0
+#: ../../../tutorials/10-cuda-graphs.md:350
 msgid "Dynamic shapes per iteration"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:0
+#: ../../../tutorials/10-cuda-graphs.md:350
 msgid "No"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:0
+#: ../../../tutorials/10-cuda-graphs.md:350
 msgid "Captured graphs bake in tensor dimensions"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:0
+#: ../../../tutorials/10-cuda-graphs.md:350
 msgid "Dynamic control flow per iteration"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:0
+#: ../../../tutorials/10-cuda-graphs.md:350
 msgid "Captured graphs bake in the branch structure"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:0
+#: ../../../tutorials/10-cuda-graphs.md:350
 msgid "Small number of iterations"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:0
+#: ../../../tutorials/10-cuda-graphs.md:350
 msgid "Maybe"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:0
+#: ../../../tutorials/10-cuda-graphs.md:350
 msgid "Capture cost (~1 execution) must be amortized"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:0
+#: ../../../tutorials/10-cuda-graphs.md:350
 msgid "Profiling individual kernels"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:0
+#: ../../../tutorials/10-cuda-graphs.md:350
 msgid "Graph replay shows as a single event"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:382
+#: ../../../tutorials/10-cuda-graphs.md:358
 msgid "Key Takeaways"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:0
+#: ../../../tutorials/10-cuda-graphs.md:360
 msgid "Concept"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:0
+#: ../../../tutorials/10-cuda-graphs.md:360
 msgid "What it means"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:0
+#: ../../../tutorials/10-cuda-graphs.md:360
 msgid "**`DeviceOp` graph**"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:0
+#: ../../../tutorials/10-cuda-graphs.md:362
 msgid "Lazy composition of GPU work — no execution until driven"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:0
+#: ../../../tutorials/10-cuda-graphs.md:362
 msgid "**`.graph_on(stream)`**"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:0
+#: ../../../tutorials/10-cuda-graphs.md:363
 msgid "Capture the entire operation into a replayable `CudaGraph`"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:0
+#: ../../../tutorials/10-cuda-graphs.md:363
 msgid "**`CudaGraph::scope`**"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:0
+#: ../../../tutorials/10-cuda-graphs.md:364
 msgid "Imperative graph capture with `&mut` borrows"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:0
+#: ../../../tutorials/10-cuda-graphs.md:364
 msgid "**`graph.launch()`**"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:0
+#: ../../../tutorials/10-cuda-graphs.md:365
 msgid ""
-"Returns a `DeviceOp` that replays all captured work — execute with `."
-"sync_on()`, `.sync()`, or `.await`"
+"Returns a `DeviceOp` that replays all captured work — execute with "
+"`.sync_on()`, `.sync()`, or `.await`"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:0
+#: ../../../tutorials/10-cuda-graphs.md:365
 msgid "**`graph.update(op)`**"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:0
+#: ../../../tutorials/10-cuda-graphs.md:366
 msgid ""
 "Run a DeviceOp on the graph's stream before replay (e.g., memcpy new input)"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:0
+#: ../../../tutorials/10-cuda-graphs.md:366
 msgid "**Pre-allocated buffers**"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:0
+#: ../../../tutorials/10-cuda-graphs.md:367
 msgid "Graph writes into fixed memory; vary inputs via `memcpy`"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:0
+#: ../../../tutorials/10-cuda-graphs.md:367
 msgid "**`.shared()` in graphs**"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:0
+#: ../../../tutorials/10-cuda-graphs.md:368
 msgid "Each intermediate executes once during capture; clones share the result"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:395
+#: ../../../tutorials/10-cuda-graphs.md:371
 msgid ""
 "Weight tensors in `build_forward` are passed as `Arc<Tensor<T>>` because "
 "they're shared across layers via `.clone()`. In a sync context where weights "
@@ -692,69 +670,69 @@ msgid ""
 "details on borrowed inputs."
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:405
+#: ../../../tutorials/10-cuda-graphs.md:381
 msgid "Exercise 1: Add a Second Graph"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:407
+#: ../../../tutorials/10-cuda-graphs.md:383
 msgid ""
 "Capture a second graph that computes the backward pass (or a simplified "
 "version). How would you sequence the forward and backward graphs?"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:410
+#: ../../../tutorials/10-cuda-graphs.md:386
 msgid "Exercise 2: Measure the Speedup"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:412
+#: ../../../tutorials/10-cuda-graphs.md:388
 msgid ""
 "Add timing around `graph.launch()` vs a non-graph path that rebuilds and "
 "executes the `DeviceOp` each iteration. How does the speedup scale with "
 "`n_layers`?"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:416
+#: ../../../tutorials/10-cuda-graphs.md:392
 msgid "Exercise 3: Dynamic Input Shapes"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:418
+#: ../../../tutorials/10-cuda-graphs.md:394
 msgid ""
 "The current approach bakes in the tensor dimensions at capture time. What "
 "would need to change to support variable sequence lengths? (Hint: consider "
 "capturing multiple graphs for common sizes.)"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:424
+#: ../../../tutorials/10-cuda-graphs.md:400
 msgid "Full Reference Examples"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:426
+#: ../../../tutorials/10-cuda-graphs.md:402
 msgid "The scope-based reference example with benchmarks:"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:428
+#: ../../../tutorials/10-cuda-graphs.md:404
 msgid "cargo run -p cutile-examples --example cuda_graphs\n"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:432
+#: ../../../tutorials/10-cuda-graphs.md:408
 msgid "The DeviceOp-combinator variant:"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:434
+#: ../../../tutorials/10-cuda-graphs.md:410
 msgid "cargo run -p cutile-examples --example cuda_graphs_deviceop\n"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:440
+#: ../../../tutorials/10-cuda-graphs.md:416
 msgid "See also"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:442
+#: ../../../tutorials/10-cuda-graphs.md:418
 msgid ""
 "[Device Operations](../guide/device-operations.md) — where CUDA graphs fit "
 "alongside sync and async execution"
 msgstr ""
 
-#: ../../../tutorials/10-cuda-graphs.md:443
+#: ../../../tutorials/10-cuda-graphs.md:419
 msgid ""
 "[Host API: CUDA Graph Integration](../reference/host-api.md#cuda-graph-"
 "integration) — `.graph_on(stream)` and `CudaGraph::scope` signatures"
