@@ -8,10 +8,11 @@ msgid ""
 msgstr ""
 "Project-Id-Version: cuTile Rust main\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-21 16:36+0000\n"
+"POT-Creation-Date: 2026-12-21 18:29+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -74,8 +75,8 @@ msgstr ""
 
 #: ../../../tutorials/07-intro-to-async.md:26
 msgid ""
-"`DeviceOp` describes GPU work without executing it. `.await` or `."
-"sync_on(.)` executes the operation; `tokio::spawn` can run the future "
+"`DeviceOp` describes GPU work without executing it. `.await` or "
+"`.sync_on(.)` executes the operation; `tokio::spawn` can run the future "
 "produced by `into_future()` or `.schedule(...)`."
 msgstr ""
 
@@ -102,39 +103,39 @@ msgid ""
 "Given a particular operation `op`:"
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:0
+#: ../../../tutorials/07-intro-to-async.md:48
 msgid "API"
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:0
+#: ../../../tutorials/07-intro-to-async.md:48
 msgid "Description"
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:0
+#: ../../../tutorials/07-intro-to-async.md:50
 msgid "`op.sync()`"
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:0
+#: ../../../tutorials/07-intro-to-async.md:50
 msgid ""
 "Immediately executes `op` on the default GPU device (device 0). Blocking. "
 "Callable outside of async context."
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:0
+#: ../../../tutorials/07-intro-to-async.md:51
 msgid "`op.sync_on(&stream)`"
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:0
+#: ../../../tutorials/07-intro-to-async.md:51
 msgid ""
 "Immediately executes `op` on `stream`. Blocking. Callable outside of async "
 "context."
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:0
+#: ../../../tutorials/07-intro-to-async.md:52
 msgid "`op.await`"
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:0
+#: ../../../tutorials/07-intro-to-async.md:52
 msgid ""
 "Immediately executes `op` as part of the async context from which it is "
 "invoked. Blocks the enclosing async context but frees the executing thread, "
@@ -142,11 +143,11 @@ msgid ""
 "within an async context."
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:0
+#: ../../../tutorials/07-intro-to-async.md:53
 msgid "`tokio::spawn(op.into_future())`"
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:0
+#: ../../../tutorials/07-intro-to-async.md:53
 msgid ""
 "Submits the operation's future to the async runtime, returning a handle that "
 "can later be awaited. Non-blocking. Can only be called from within an async "
@@ -165,73 +166,45 @@ msgstr ""
 
 #: ../../../tutorials/07-intro-to-async.md:61
 msgid ""
-"use cutile::api::{ones, zeros};\n"
-"use cutile::tensor::{Tensor, ToHostVec, Unpartition};\n"
-"use cutile::tile_kernel::{PartitionOp, TileKernel, ToHostVecOp};\n"
-"use cuda_async::device_operation::*;\n"
-"use cuda_async::error::DeviceError;\n"
-"use std::sync::Arc;\n"
+"The [async add example](https://github.com/NVIDIA/cuda-rust/blob/main/cutile-"
+"rs/cutile-examples/examples/async_add.rs) uses the shared vector-add kernel "
+"to compute `(x + y) + y`. The second launch consumes the first sum on the "
+"same stream. A single `.await` obtains the result."
+msgstr ""
+
+#: ../../../tutorials/07-intro-to-async.md:65
+msgid ""
+"use cutile::prelude::*;\n"
+"use cutile_kernels::cutile::pointwise::vector_ops::add;\n"
 "\n"
-"#[cutile::module]\n"
-"mod async_add_module {\n"
-"    use cutile::core::*;\n"
-"\n"
-"    #[cutile::entry()]\n"
-"    fn add<const S: [i32; 2]>(\n"
-"        z: &mut Tensor<f32, S>,\n"
-"        x: &Tensor<f32, {[-1, -1]}>,\n"
-"        y: &Tensor<f32, {[-1, -1]}>\n"
-"    ) {\n"
-"        let tile_x = x.load_like(z);\n"
-"        let tile_y = y.load_like(z);\n"
-"        z.store(tile_x + tile_y);\n"
-"    }\n"
-"}\n"
-"\n"
-"use async_add_module::add;\n"
-"\n"
-"#[tokio::main]\n"
-"async fn main() -> Result<(), DeviceError> {\n"
-"    let x: Arc<Tensor<f32>> = ones(&[32, 32]).map(Into::into).await?;\n"
-"    let y: Arc<Tensor<f32>> = ones(&[32, 32]).map(Into::into).await?;\n"
-"\n"
-"    // Unified launcher: pass output partition and inputs directly.\n"
-"    let z_host: Vec<f32> = add(\n"
-"        zeros(&[32, 32]).partition([4, 4]),  // Output, partitioned into "
-"tiles\n"
-"        x,                                    // Input x (Arc<Tensor> via "
-"IntoDeviceOp)\n"
-"        y,                                    // Input y\n"
-"    )\n"
+"let values = add(api::zeros(&[len]).partition([32]), api::arange(len), "
+"api::ones(&[len]))\n"
+"    .then(move |(sum, _, y)| add(api::zeros(&[len]).partition([32]), "
+"sum.unpartition(), y))\n"
 "    .first()\n"
 "    .unpartition()\n"
 "    .to_host_vec()\n"
 "    .await?;\n"
-"    println!(\"z[0] = {} (expected 2.0)\", z_host[0]);\n"
-"    Ok(())\n"
-"}\n"
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:107
-msgid "**Output:**"
+#: ../../../tutorials/07-intro-to-async.md:77
+msgid ""
+"Run it from `cutile-rs/` with `cargo run -p cutile-examples --example "
+"async_add`."
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:109
-msgid "z[0] = 2 (expected 2.0)\n"
-msgstr ""
-
-#: ../../../tutorials/07-intro-to-async.md:115
+#: ../../../tutorials/07-intro-to-async.md:79
 msgid "Overlapping Work with Spawn"
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:117
+#: ../../../tutorials/07-intro-to-async.md:81
 msgid ""
 "`.await` suspends the current task until the operation completes, freeing "
 "its thread to run other tasks. `tokio::spawn` starts a separate task and "
 "returns a handle immediately. Await that handle when you need the result."
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:121
+#: ../../../tutorials/07-intro-to-async.md:85
 msgid ""
 "#[tokio::main]\n"
 "async fn main() -> Result<(), DeviceError> {\n"
@@ -254,21 +227,21 @@ msgid ""
 "}\n"
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:144
+#: ../../../tutorials/07-intro-to-async.md:108
 msgid "Composing DeviceOps"
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:146
+#: ../../../tutorials/07-intro-to-async.md:110
 msgid "Unified Kernel Launcher"
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:148
+#: ../../../tutorials/07-intro-to-async.md:112
 msgid ""
 "The kernel launcher accepts both `DeviceOp` and plain values directly — no "
 "`zip!` needed:"
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:150
+#: ../../../tutorials/07-intro-to-async.md:114
 msgid ""
 "// Pass output partition and inputs directly.\n"
 "let result = kernel(output_op.partition([4, 4]), input1, input2)\n"
@@ -277,17 +250,17 @@ msgid ""
 "    .await?;\n"
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:158
+#: ../../../tutorials/07-intro-to-async.md:122
 msgid "`zip!` — Combine Operations Manually"
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:160
+#: ../../../tutorials/07-intro-to-async.md:124
 msgid ""
 "For cases where you need explicit control, `zip!` combines multiple "
 "DeviceOps into a tuple:"
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:162
+#: ../../../tutorials/07-intro-to-async.md:126
 msgid ""
 "use cuda_async::device_operation::*;\n"
 "\n"
@@ -295,66 +268,71 @@ msgid ""
 "let (a, b, c) = combined.await?;\n"
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:171
+#: ../../../tutorials/07-intro-to-async.md:135
 msgid "Choosing between sync and async"
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:0
+#: ../../../tutorials/07-intro-to-async.md:137
 msgid "Scenario"
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:0
+#: ../../../tutorials/07-intro-to-async.md:137
 msgid "Use Sync"
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:0
+#: ../../../tutorials/07-intro-to-async.md:137
 msgid "Use Async"
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:0
+#: ../../../tutorials/07-intro-to-async.md:139
 msgid "Simple scripts"
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:0
+#: ../../../tutorials/07-intro-to-async.md:139
+#: ../../../tutorials/07-intro-to-async.md:140
+#: ../../../tutorials/07-intro-to-async.md:141
+#: ../../../tutorials/07-intro-to-async.md:142
+#: ../../../tutorials/07-intro-to-async.md:143
+#: ../../../tutorials/07-intro-to-async.md:144
 msgid "✓"
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:0
+#: ../../../tutorials/07-intro-to-async.md:140
 msgid "Interactive exploration"
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:0
+#: ../../../tutorials/07-intro-to-async.md:141
 msgid "Production pipelines"
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:0
+#: ../../../tutorials/07-intro-to-async.md:142
 msgid "Multi-batch processing"
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:0
+#: ../../../tutorials/07-intro-to-async.md:143
 msgid "Multi-GPU workloads"
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:0
+#: ../../../tutorials/07-intro-to-async.md:144
 msgid "Overlapping compute/transfer"
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:182
+#: ../../../tutorials/07-intro-to-async.md:146
 msgid "Start with sync. Use async when you have work to overlap."
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:186
+#: ../../../tutorials/07-intro-to-async.md:150
 msgid "Borrowed Inputs and Spawn Safety"
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:188
+#: ../../../tutorials/07-intro-to-async.md:152
 msgid ""
 "Kernel `&Tensor` params accept three input forms: `Tensor<T>`, "
 "`Arc<Tensor<T>>`, and `&Tensor<T>`. Borrowed inputs (`&Tensor<T>`) work with "
 "`.sync_on()` and `.await`, but the compiler rejects them with `tokio::spawn`:"
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:192
+#: ../../../tutorials/07-intro-to-async.md:156
 msgid ""
 "let weights: Tensor<f32> = api::ones(&[1024]).sync_on(&stream)?;\n"
 "\n"
@@ -370,93 +348,93 @@ msgid ""
 "live long enough\n"
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:206
+#: ../../../tutorials/07-intro-to-async.md:170
 msgid ""
 "This is enforced at compile time by Rust's lifetime system. If you need to "
 "spawn, use `Arc<Tensor<T>>` instead:"
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:209
+#: ../../../tutorials/07-intro-to-async.md:173
 msgid ""
-"let weights: Arc<Tensor<f32>> = api::ones(&[1024]).sync_on(&stream)?."
-"into();\n"
+"let weights: Arc<Tensor<f32>> = "
+"api::ones(&[1024]).sync_on(&stream)?.into();\n"
 "let handle = tokio::spawn(my_kernel(out, weights).into_future());  // OK — "
 "Arc is 'static\n"
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:216
+#: ../../../tutorials/07-intro-to-async.md:180
 msgid "Key Takeaways"
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:0
+#: ../../../tutorials/07-intro-to-async.md:182
 msgid "Concept"
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:0
+#: ../../../tutorials/07-intro-to-async.md:182
 msgid "What It Means"
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:0
+#: ../../../tutorials/07-intro-to-async.md:184
 msgid "**DeviceOp**"
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:0
+#: ../../../tutorials/07-intro-to-async.md:184
 msgid "A description of GPU work, not yet executed"
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:0
+#: ../../../tutorials/07-intro-to-async.md:185
 msgid "**.await**"
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:0
+#: ../../../tutorials/07-intro-to-async.md:185
 msgid "Execute the operation and get the result"
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:0
+#: ../../../tutorials/07-intro-to-async.md:186
 msgid "**Async enables overlap**"
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:0
+#: ../../../tutorials/07-intro-to-async.md:186
 msgid "CPU can do work while GPU computes"
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:0
+#: ../../../tutorials/07-intro-to-async.md:187
 msgid "**Unified launcher**"
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:0
+#: ../../../tutorials/07-intro-to-async.md:187
 msgid "Kernel functions accept DeviceOps and plain values directly"
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:0
+#: ../../../tutorials/07-intro-to-async.md:188
 msgid "**zip!**"
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:0
+#: ../../../tutorials/07-intro-to-async.md:188
 msgid "Combine multiple operations into a tuple"
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:0
+#: ../../../tutorials/07-intro-to-async.md:189
 msgid "**.then()**"
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:0
+#: ../../../tutorials/07-intro-to-async.md:189
 msgid "Chain follow-up work on the same stream"
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:229
+#: ../../../tutorials/07-intro-to-async.md:193
 msgid "Exercise 1: Async SAXPY"
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:231
+#: ../../../tutorials/07-intro-to-async.md:195
 msgid "Convert the SAXPY kernel to use the async API."
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:233
+#: ../../../tutorials/07-intro-to-async.md:197
 msgid "Exercise 2: Parallel Tensor Creation"
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:235
+#: ../../../tutorials/07-intro-to-async.md:199
 msgid "Use `zip!` to create 4 tensors in parallel."
 msgstr ""
 
@@ -464,7 +442,7 @@ msgstr ""
 msgid "Answer"
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:238
+#: ../../../tutorials/07-intro-to-async.md:202
 msgid ""
 "let (a, b, c, d) = zip!(\n"
 "    ones(&[100, 100]).map(Into::into),\n"
@@ -474,28 +452,28 @@ msgid ""
 ").await?;\n"
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:248
+#: ../../../tutorials/07-intro-to-async.md:212
 msgid "Exercise 3: Measure the Difference"
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:250
+#: ../../../tutorials/07-intro-to-async.md:214
 msgid ""
-"Time a sync version vs. an async version with overlapped work. Use `std::"
-"time::Instant` to measure."
+"Time a sync version vs. an async version with overlapped work. Use "
+"`std::time::Instant` to measure."
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:254
+#: ../../../tutorials/07-intro-to-async.md:218
 msgid "See also"
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:256
+#: ../../../tutorials/07-intro-to-async.md:220
 msgid ""
 "[Device Operations](../guide/device-operations.md) — full treatment of "
 "`DeviceOp`, streams, and scheduling"
 msgstr ""
 
-#: ../../../tutorials/07-intro-to-async.md:257
+#: ../../../tutorials/07-intro-to-async.md:221
 msgid ""
-"[Host API](../reference/host-api.md) — combinator signatures (`.then()`, `."
-"shared()`, `unzip`, `zip!`) and the full host-side API"
+"[Host API](../reference/host-api.md) — combinator signatures (`.then()`, "
+"`.shared()`, `unzip`, `zip!`) and the full host-side API"
 msgstr ""

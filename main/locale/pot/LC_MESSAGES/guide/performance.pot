@@ -8,10 +8,11 @@ msgid ""
 msgstr ""
 "Project-Id-Version: cuTile Rust main\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-21 16:36+0000\n"
+"POT-Creation-Date: 2026-12-21 18:29+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -35,62 +36,154 @@ msgid ""
 msgstr ""
 
 #: ../../../guide/performance.md:13
-msgid "Tile Shape"
+msgid "Start from a comparable kernel"
 msgstr ""
 
 #: ../../../guide/performance.md:15
+msgid ""
+"Start with the same algorithm, tensor layouts, dtypes, accumulation "
+"precision, and output contract as the workload you need. Browse the [safe "
+"cuTile kernels](https://github.com/NVIDIA/cuda-rust/tree/main/cutile-rs/"
+"cutile-kernels/cutile) for GEMM, FP32 attention and reductions, and the [raw "
+"Tile IR kernels](https://github.com/NVIDIA/cuda-rust/tree/main/cutile-rs/"
+"cutile-kernels/tileir) for split-K GEMM, fused QKV and MoE. The host "
+"examples demonstrate their launch contracts and correctness checks. "
+"Published implementations such as [NVIDIA TileGym](https://github.com/NVIDIA/"
+"TileGym) are also useful algorithmic starting points. Check licenses before "
+"adapting source; use APIs from the docs matching your installed cuTile Rust "
+"version."
+msgstr ""
+
+#: ../../../guide/performance.md:26
+msgid ""
+"Choose a relevant implementation rather than copying a configuration table "
+"for another device. A short-sequence attention kernel can avoid a streaming "
+"loop; a small MoE batch can gather routed rows directly, while larger "
+"batches may benefit from materializing a packed input. Include routing, "
+"packing and combine costs when comparing complete operations."
+msgstr ""
+
+#: ../../../guide/performance.md:32
+msgid "Memory access and IR structure"
+msgstr ""
+
+#: ../../../guide/performance.md:34
+msgid ""
+"Tensor partitions provide bounds handling and layout metadata. A tensor-"
+"derived loop bound such as `num_tiles(&part_a, 1i32)` also expresses how the "
+"traversal relates to its input. Prefer this over separately calculating the "
+"tile count when both describe the same loop."
+msgstr ""
+
+#: ../../../guide/performance.md:39
+msgid "Existing APIs expose several independent choices:"
+msgstr ""
+
+#: ../../../guide/performance.md:41
+msgid ""
+"`load_view_tko` can select `tma::Disabled` for non-TMA tensor loads while "
+"retaining tensor padding. Establish partition access with "
+"`check_partition_access` when calling this low-level operation directly."
+msgstr ""
+
+#: ../../../guide/performance.md:44
+msgid ""
+"`load_ptr_tko` supports masked gathers with scalar padding, including "
+"multidimensional pointer tiles. See [pointer loads](masked-pointer-loads)."
+msgstr ""
+
+#: ../../../guide/performance.md:46
+msgid ""
+"`permute` can express transposed MMA accumulation, followed by an output "
+"transpose. This changes the tile layout and can change the generated "
+"schedule."
+msgstr ""
+
+#: ../../../guide/performance.md:48
+msgid ""
+"Load-latency hints and `CompileOptions::num_cta_in_cga` expose scheduling "
+"choices on supported targets. They are candidates to measure, not universal "
+"defaults."
+msgstr ""
+
+#: ../../../guide/performance.md:51
+msgid ""
+"Hoist invariant pointer bases, row offsets and masks out of inner loops "
+"where possible. Widen integer operands before multiplying offsets. Preserve "
+"masks for partial tiles and use actual strides; a contiguous row-major "
+"formula is valid only under that layout contract. Raw pointers transfer "
+"these obligations to the caller, including synchronization and lifetime "
+"requirements."
+msgstr ""
+
+#: ../../../guide/performance.md:57
+msgid ""
+"The shape of a gather, intermediate reshapes, padding, and placement of "
+"address arithmetic can affect backend scheduling. Inspect the emitted Tile "
+"IR rather than assuming two equivalent formulas produce the same "
+"instructions. Measure both forms before preferring a flat or "
+"multidimensional gather. Removing checks or adding `in_bounds` assertions is "
+"not a general optimization: every such assertion needs a proof for all "
+"supported shapes, including tails."
+msgstr ""
+
+#: ../../../guide/performance.md:64
+msgid "Tile Shape"
+msgstr ""
+
+#: ../../../guide/performance.md:66
 msgid ""
 "Tile size controls how much work each tile block performs. Larger tiles "
 "improve data reuse and reduce launch overhead per element, but they also "
 "consume more registers and can reduce occupancy."
 msgstr ""
 
-#: ../../../guide/performance.md:17
+#: ../../../guide/performance.md:68
 msgid ""
 "Start with powers of two or dimensions that align with the compute operation:"
 msgstr ""
 
-#: ../../../guide/performance.md:8
+#: ../../../guide/performance.md:70
 msgid "Workload"
 msgstr ""
 
-#: ../../../guide/performance.md:8
+#: ../../../guide/performance.md:70
 msgid "Starting point"
 msgstr ""
 
-#: ../../../guide/performance.md:8
+#: ../../../guide/performance.md:72
 msgid "Elementwise 1D"
 msgstr ""
 
-#: ../../../guide/performance.md:8
+#: ../../../guide/performance.md:72
 msgid "`[128]`, `[256]`, `[512]`"
 msgstr ""
 
-#: ../../../guide/performance.md:8
+#: ../../../guide/performance.md:73
 msgid "Elementwise 2D"
 msgstr ""
 
-#: ../../../guide/performance.md:8
+#: ../../../guide/performance.md:73
 msgid "`[16, 16]`, `[32, 32]`, `[64, 16]`"
 msgstr ""
 
-#: ../../../guide/performance.md:8
+#: ../../../guide/performance.md:74
 msgid "GEMM"
 msgstr ""
 
-#: ../../../guide/performance.md:8
+#: ../../../guide/performance.md:74
 msgid "Tile shapes compatible with Tensor Core MMA dimensions"
 msgstr ""
 
-#: ../../../guide/performance.md:8
+#: ../../../guide/performance.md:75
 msgid "Reductions"
 msgstr ""
 
-#: ../../../guide/performance.md:8
+#: ../../../guide/performance.md:75
 msgid "Axis sizes that avoid excessive register pressure"
 msgstr ""
 
-#: ../../../guide/performance.md:26
+#: ../../../guide/performance.md:77
 msgid ""
 "Use profiling to tune from there, or search the candidates automatically "
 "with [autotuning](autotuning.md). Very small tiles spend too much time on "
@@ -98,16 +191,16 @@ msgid ""
 "resident tile blocks."
 msgstr ""
 
-#: ../../../guide/performance.md:28
+#: ../../../guide/performance.md:79
 msgid "Memory Traffic and Fusion"
 msgstr ""
 
-#: ../../../guide/performance.md:30
+#: ../../../guide/performance.md:81
 msgid ""
 "Keep intermediate results in tiles to avoid repeated global-memory access:"
 msgstr ""
 
-#: ../../../guide/performance.md:32
+#: ../../../guide/performance.md:83
 msgid ""
 "#[cutile::entry()]\n"
 "fn fused<const BM: i32, const BN: i32>(\n"
@@ -126,104 +219,104 @@ msgid ""
 "}\n"
 msgstr ""
 
-#: ../../../guide/performance.md:50
+#: ../../../guide/performance.md:101
 msgid ""
 "Kernel fusion applies this pattern across a pipeline. Three unfused kernels "
 "often read and write intermediate tensors several times. One fused kernel "
 "can keep those intermediates in registers."
 msgstr ""
 
-#: ../../../guide/performance.md:52
+#: ../../../guide/performance.md:103
 msgid "Arithmetic Intensity"
 msgstr ""
 
-#: ../../../guide/performance.md:54
+#: ../../../guide/performance.md:105
 msgid ""
 "Arithmetic intensity is compute per byte transferred. Higher intensity makes "
 "a kernel more likely to be compute-bound instead of bandwidth-bound."
 msgstr ""
 
-#: ../../../guide/performance.md:8
+#: ../../../guide/performance.md:107
 msgid "Operation"
 msgstr ""
 
-#: ../../../guide/performance.md:8
+#: ../../../guide/performance.md:107
 msgid "Typical intensity"
 msgstr ""
 
-#: ../../../guide/performance.md:8
+#: ../../../guide/performance.md:107
 msgid "Common bottleneck"
 msgstr ""
 
-#: ../../../guide/performance.md:8
+#: ../../../guide/performance.md:109
 msgid "Vector add"
 msgstr ""
 
-#: ../../../guide/performance.md:8
+#: ../../../guide/performance.md:109
 msgid "Low"
 msgstr ""
 
-#: ../../../guide/performance.md:8
+#: ../../../guide/performance.md:109 ../../../guide/performance.md:110
 msgid "Memory bandwidth"
 msgstr ""
 
-#: ../../../guide/performance.md:8
+#: ../../../guide/performance.md:110
 msgid "Elementwise activation"
 msgstr ""
 
-#: ../../../guide/performance.md:8
+#: ../../../guide/performance.md:110
 msgid "Low to medium"
 msgstr ""
 
-#: ../../../guide/performance.md:8
+#: ../../../guide/performance.md:111
 msgid "Matrix-vector multiply"
 msgstr ""
 
-#: ../../../guide/performance.md:8
+#: ../../../guide/performance.md:111
 msgid "Medium"
 msgstr ""
 
-#: ../../../guide/performance.md:8
+#: ../../../guide/performance.md:111
 msgid "Memory bandwidth or compute"
 msgstr ""
 
-#: ../../../guide/performance.md:8
+#: ../../../guide/performance.md:112
 msgid "Matrix-matrix multiply"
 msgstr ""
 
-#: ../../../guide/performance.md:8
+#: ../../../guide/performance.md:112 ../../../guide/performance.md:113
 msgid "High"
 msgstr ""
 
-#: ../../../guide/performance.md:8
+#: ../../../guide/performance.md:112
 msgid "Tensor Core throughput"
 msgstr ""
 
-#: ../../../guide/performance.md:8
+#: ../../../guide/performance.md:113
 msgid "Fused attention"
 msgstr ""
 
-#: ../../../guide/performance.md:8
+#: ../../../guide/performance.md:113
 msgid "Compute, memory, or occupancy depending on shape"
 msgstr ""
 
-#: ../../../guide/performance.md:64
+#: ../../../guide/performance.md:115
 msgid ""
 "Increase arithmetic intensity by reusing loaded tiles, fusing adjacent "
 "operations, and avoiding unnecessary host readbacks or intermediate tensors."
 msgstr ""
 
-#: ../../../guide/performance.md:66
+#: ../../../guide/performance.md:117
 msgid "Tensor Cores"
 msgstr ""
 
-#: ../../../guide/performance.md:68
+#: ../../../guide/performance.md:119
 msgid ""
 "Use `mma` and `mmaf_scaled` for matrix multiply paths. The compiler lowers "
 "supported dtype and shape combinations to Tensor Core instructions:"
 msgstr ""
 
-#: ../../../guide/performance.md:70
+#: ../../../guide/performance.md:121
 msgid ""
 "let mut acc = constant(0.0f32, shape![BM, BN]);\n"
 "for k_tile in 0i32..k_tiles {\n"
@@ -234,69 +327,45 @@ msgid ""
 "z.store(acc);\n"
 msgstr ""
 
-#: ../../../guide/performance.md:80
+#: ../../../guide/performance.md:131
 msgid ""
 "For block-scaled formats such as NVFP4 and MXFP8, `mmaf_scaled` consumes low-"
 "precision input tiles plus per-block scale tiles. See [Tutorial 11: "
 "Inference with NVFP4/MXFP8](../tutorials/11-nvfp4-inference.md)."
 msgstr ""
 
-#: ../../../guide/performance.md:82
+#: ../../../guide/performance.md:133
 msgid "Bounds and Mapped Partitions"
 msgstr ""
 
-#: ../../../guide/performance.md:84
+#: ../../../guide/performance.md:135
 msgid ""
-"The preferred safe performance path for persistent or mapped traversal is a "
-"mapped output partition. The output partition produces bounded, disjoint "
-"indices; input partitions are indexed with plain arrays, and the compiler "
-"infers the bounds from the loops and mapped components that produce each "
-"index:"
+"A mapped output partition gives each resident block a disjoint set of output "
+"tiles. In `gemm_persistent`, `out_idx.components()` supplies the row and "
+"column, and `num_tiles(&part_x, 1)` bounds the K loop. The launcher verifies "
+"the cross-tensor shape relationships before any GPU work. Each block "
+"accumulates the transposed product in registers and stores it in the "
+"original layout. Measure the output tile shape and the number of resident "
+"blocks together on your target GPU. See the [kernel](https://github.com/"
+"NVIDIA/cuda-rust/blob/main/cutile-rs/cutile-kernels/cutile/linalg.rs) and "
+"its [host launch](https://github.com/NVIDIA/cuda-rust/blob/main/cutile-rs/"
+"cutile-examples/examples/persistent_gemm.rs)."
 msgstr ""
 
-#: ../../../guide/performance.md:86
-msgid ""
-"fn gemm_persistent<\n"
-"    T: ElementType,\n"
-"    const BM: i32,\n"
-"    const BN: i32,\n"
-"    const BK: i32,\n"
-"    const MAP_SHAPE: [i32; 2],\n"
-">(\n"
-"    mut z: MappedPartitionMut<T, { [BM, BN] }, MAP_SHAPE>,\n"
-"    x: &Tensor<T, { [-1, -1] }>,\n"
-"    y: &Tensor<T, { [-1, -1] }>,\n"
-") {\n"
-"    let part_x = x.partition(shape![BM, BK]);\n"
-"    let part_y = y.partition(shape![BK, BN]);\n"
-"\n"
-"    for out_idx in z.iter_indices() {\n"
-"        let (bid_m, bid_n) = out_idx.components();\n"
-"        let mut acc: Tile<T, { [BM, BN] }> = constant(T::ZERO, shape![BM, "
-"BN]);\n"
-"        for k_tile in 0i32..num_tiles(&part_x, 1) {\n"
-"            acc = mma(part_x.load([bid_m, k_tile]), part_y.load([k_tile, "
-"bid_n]), acc);\n"
-"        }\n"
-"        z.store(acc, out_idx);\n"
-"    }\n"
-"}\n"
-msgstr ""
-
-#: ../../../guide/performance.md:112
+#: ../../../guide/performance.md:144
 msgid ""
 "`with_bounds(...)`, `Dim::new(...)`, and `coord(...)` are deprecated since "
 "0.3.0; [Bounds-Check Placement](bounds-check-placement.md) describes where "
 "the remaining checks are placed."
 msgstr ""
 
-#: ../../../guide/performance.md:114
+#: ../../../guide/performance.md:146
 msgid ""
 "`unchecked_accesses = true` remains available when the programmer wants to "
 "opt out of runtime bounds checks explicitly:"
 msgstr ""
 
-#: ../../../guide/performance.md:116
+#: ../../../guide/performance.md:148
 msgid ""
 "#[cutile::entry(unchecked_accesses = true)]\n"
 "unsafe fn fast_kernel<const S: [i32; 2]>(...) {\n"
@@ -304,21 +373,21 @@ msgid ""
 "}\n"
 msgstr ""
 
-#: ../../../guide/performance.md:123
+#: ../../../guide/performance.md:155
 msgid ""
 "Use the unsafe path only when the launch shape and tensor sizes are "
 "guaranteed by surrounding code."
 msgstr ""
 
-#: ../../../guide/performance.md:125
+#: ../../../guide/performance.md:157
 msgid "Compile-Time Hints"
 msgstr ""
 
-#: ../../../guide/performance.md:127
+#: ../../../guide/performance.md:159
 msgid "Optimization hints guide code generation for a target architecture:"
 msgstr ""
 
-#: ../../../guide/performance.md:129
+#: ../../../guide/performance.md:161
 msgid ""
 "#[cutile::entry(\n"
 "    optimization_hints = (\n"
@@ -335,7 +404,7 @@ msgid ""
 "fn kernel<const S: [i32; 2]>(...) { ... }\n"
 msgstr ""
 
-#: ../../../guide/performance.md:144
+#: ../../../guide/performance.md:176
 msgid ""
 "Runtime `CompileOptions` can override entry-level hints, which makes them a "
 "tunable axis: put the candidate values in a `Config` and apply them in the "
@@ -348,58 +417,58 @@ msgid ""
 "of candidates instead of generating many one-off specializations."
 msgstr ""
 
-#: ../../../guide/performance.md:146
+#: ../../../guide/performance.md:178
 msgid "Common Pitfalls"
 msgstr ""
 
-#: ../../../guide/performance.md:148
+#: ../../../guide/performance.md:180
 msgid "Tile shape too small: overhead dominates useful work."
 msgstr ""
 
-#: ../../../guide/performance.md:149
+#: ../../../guide/performance.md:181
 msgid ""
 "Tile shape too large: register pressure lowers occupancy or causes spills."
 msgstr ""
 
-#: ../../../guide/performance.md:150
+#: ../../../guide/performance.md:182
 msgid ""
 "Wrong dtype: using `f32` when `f16`, `bf16`, FP8, or block-scaled formats "
 "are acceptable can leave Tensor Core throughput unused."
 msgstr ""
 
-#: ../../../guide/performance.md:151
+#: ../../../guide/performance.md:183
 msgid ""
 "Excessive synchronization: `.sync()` after every operation creates CPU/GPU "
 "gaps."
 msgstr ""
 
-#: ../../../guide/performance.md:152
+#: ../../../guide/performance.md:184
 msgid "Unfused pipeline: intermediate tensors add global memory traffic."
 msgstr ""
 
-#: ../../../guide/performance.md:153
+#: ../../../guide/performance.md:185
 msgid ""
 "Strided access pattern: tile loads coalesce well, but algorithmic strides "
 "can still reduce effective bandwidth."
 msgstr ""
 
-#: ../../../guide/performance.md:155
+#: ../../../guide/performance.md:187
 msgid ""
 "Profile before and after each change. [Debugging and Profiling](debugging-"
 "and-profiling.md) describes Nsight Compute and Nsight Systems."
 msgstr ""
 
-#: ../../../guide/performance.md:157
+#: ../../../guide/performance.md:189
 msgid "Measuring Kernels"
 msgstr ""
 
-#: ../../../guide/performance.md:159
+#: ../../../guide/performance.md:191
 msgid ""
 "`cutile::bench` provides device-event timing for kernel measurement and A/B "
 "comparison:"
 msgstr ""
 
-#: ../../../guide/performance.md:161
+#: ../../../guide/performance.md:193
 msgid ""
 "use cutile::bench::{do_bench, do_bench_paired, BenchOptions};\n"
 "\n"
@@ -410,20 +479,31 @@ msgid ""
 "println!(\"median {:.3} ms over {} reps\", r.median_ms(), r.reps());\n"
 msgstr ""
 
-#: ../../../guide/performance.md:170
+#: ../../../guide/performance.md:202
 msgid ""
 "Timing uses CUDA events (device timeline, not host clocks), warmup absorbs "
 "first-launch JIT, the L2 cache is cleared between reps, and results report "
 "medians and quantiles. When comparing two configurations, use "
-"`do_bench_paired`. It alternates the arms rep by rep, so clock and thermal "
-"drift cannot masquerade as a difference between them."
+"`do_bench_paired`. It alternates the arms rep by rep to reduce confounding "
+"from clock and thermal drift. Repeat comparisons and report variation when "
+"the difference is small."
 msgstr ""
 
-#: ../../../guide/performance.md:172
+#: ../../../guide/performance.md:204
+msgid ""
+"Device-event latency and end-to-end application latency answer different "
+"questions. Measure host submission separately when it matters, and include "
+"every required stage when reporting a fused or multi-launch operation. Match "
+"the toolchain, compile options, streams, cache policy and input layouts "
+"across comparisons. Only numerically valid results are performance "
+"candidates."
+msgstr ""
+
+#: ../../../guide/performance.md:210
 msgid "Autotuning (experimental)"
 msgstr ""
 
-#: ../../../guide/performance.md:174
+#: ../../../guide/performance.md:212
 msgid ""
 "`cutile::tune` measures candidate configurations and saves the trials and "
 "winning configuration. It requires the `experimental-tune` Cargo feature; "
@@ -431,12 +511,12 @@ msgid ""
 "sizes for an RMS normalization kernel:"
 msgstr ""
 
-#: ../../../guide/performance.md:179
+#: ../../../guide/performance.md:217
 msgid ""
 "cargo run -p cutile-examples --example autotune --features experimental-"
 "tune\n"
 msgstr ""
 
-#: ../../../guide/performance.md:185
+#: ../../../guide/performance.md:223
 msgid "Continue to [Interoperability](interoperability.md)."
 msgstr ""
